@@ -1,0 +1,79 @@
+@{
+    Layout = null;
+}
+@model LoginModel
+
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Oturum Aç - Anket Portalı</title>
+
+    <link rel="icon" type="image/svg+xml" href="~/metis/images/favicon.svg">
+
+    <!-- Metis tema stilleri (Bootstrap 5) -->
+    <link href="~/metis/metis.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="auth-layout">
+        <main class="auth-main">
+            <div class="auth-topbar">
+                <a class="auth-brand" asp-controller="Home" asp-action="Index">
+                    <img src="~/metis/images/logo.svg" alt="">
+                    <span>Anket Portalı</span>
+                </a>
+            </div>
+
+            <div class="auth-body">
+                <div class="auth-heading">
+                    <h1>Üye Giriş Ekranı</h1>
+                    <p>Anket Portalına giriş yapınız.</p>
+                </div>
+
+                <form class="auth-form" asp-action="Login" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="UserName"></label>
+                        <input class="form-control" asp-for="UserName" placeholder="Kullanıcı Adı">
+                        <span class="text-danger small" asp-validation-for="UserName"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Password"></label>
+                        <input type="password" class="form-control" asp-for="Password" placeholder="Parola">
+                        <span class="text-danger small" asp-validation-for="Password"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input type="checkbox" class="form-check-input" asp-for="KeepMe">
+                        <label class="form-check-label small" asp-for="KeepMe"></label>
+                    </div>
+
+                    <input type="submit" class="btn btn-primary w-100" value="Oturum Aç" />
+                </form>
+
+                <p class="auth-footnote">Hesabınız yok mu? <a asp-action="Register">Yeni Kayıt</a></p>
+            </div>
+        </main>
+
+        <aside class="auth-aside">
+            <div class="auth-aside-inner">
+                <p class="auth-quote">Anket oluşturun, paylaşın, sonuçları anında görün.</p>
+                <ul class="auth-points">
+                    <li><i class="bi bi-check"></i><span>Tek seçim, çoklu seçim ve metin cevaplı sorular.</span></li>
+                    <li><i class="bi bi-check"></i><span>Her katılımcının cevaplarını ayrı ayrı inceleyin.</span></li>
+                    <li><i class="bi bi-check"></i><span>Kendi anketlerinizi oluşturun ve yönetin.</span></li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await Component.InvokeAsync("Notyf")
+</body>
+</html>

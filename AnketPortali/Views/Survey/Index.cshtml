@@ -1,0 +1,78 @@
+@model List<SurveyModel>
+
+
+<div class="row">
+	<div class="col-md-12">
+
+		<div class="card">
+			<div class="card-header">
+				@if (User.IsInRole("Admin"))
+				{
+					<h3>Anketler</h3>
+				}
+				else
+				{
+					<h3>Anketlerim</h3>
+				}
+			</div>
+			<div class="card-body">
+
+				<a asp-controller="Survey" asp-action="Add" class="btn btn-outline-primary mb-3">Ekle</a>
+				<table class="table table-hover">
+					<thead>
+						<tr>
+							<th>Id</th>
+							<th>Başlık</th>
+							<th>Açıklama</th>
+							<th>Kategori</th>
+							@if (User.IsInRole("Admin"))
+							{
+								<th>Oluşturan</th>
+							}
+							<th>Durumu</th>
+							<th>Düzenle - Sil</th>
+
+						</tr>
+					</thead>
+					<tbody>
+						@foreach (var survey in Model)
+						{
+							<tr>
+								<td>@survey.Id</td>
+								<td>@survey.Title</td>
+								<td>@survey.Description</td>
+								<td>@survey.CategoryName</td>
+								@if (User.IsInRole("Admin"))
+								{
+									<td>@survey.UserFullName</td>
+								}
+								<td>
+									@if (survey.IsActive)
+									{
+										<span class="badge bg-success text-white">Aktif</span>
+									}
+									else
+									{
+										<span class="badge bg-danger text-white">Pasif</span>
+									}
+								</td>
+								<td>
+									<a class="btn btn-outline-primary" asp-controller="Survey" asp-action="Update" asp-route-id="@survey.Id">Düzenle</a>
+									<a class="btn btn-outline-danger" asp-controller="Survey" asp-action="Delete" asp-route-id="@survey.Id">Sil</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+
+				</table>
+
+			</div>
+			<div class="card-footer">
+
+				Toplam Anket Sayısı : @Model.Count
+
+			</div>
+		</div>
+
+	</div>
+</div>

@@ -1,0 +1,393 @@
+@model SurveyModel
+
+
+<div class="row">
+    <div class="col-md-4">
+
+        <div class="card">
+            <div class="card-header"><h3>Anket Düzenle</h3></div>
+            <div class="card-body">
+                <form asp-action="Update" method="post">
+                    <div class="mb-3">
+                        <label asp-for="CategoryId"></label>
+                        <select asp-for="CategoryId" class="form-control" asp-items="@ViewBag.Categories"></select>
+                        <span class="text-danger" asp-validation-for="CategoryId"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Title"></label>
+                        <input class="form-control" asp-for="Title" />
+                        <span class="text-danger" asp-validation-for="Title"></span>
+                        <input type="hidden" asp-for="Id" />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Description"></label>
+                        <textarea class="form-control" asp-for="Description" rows="3"></textarea>
+                        <span class="text-danger" asp-validation-for="Description"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <input class="form-check-inline" asp-for="IsActive" />
+                        <label asp-for="IsActive"></label>
+                    </div>
+
+                    <div class="mb-3">
+                        <input type="submit" class="btn btn-outline-primary" value="Kaydet" />
+                        <a asp-controller="Survey" asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+
+
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header"><h3>Sorular ve Seçenekler</h3></div>
+            <div class="card-body">
+                <input type="hidden" id="txtSurveyId" value="@Model.Id" />
+                <table class="table table-hover" id="tbQuestions">
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Soru / Seçenekler</th>
+                            <th>Durumu</th>
+                            <th>Düzenle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-header"><h3 id="baslikSoru">Soru Ekle</h3></div>
+            <div class="card-body">
+                <input type="hidden" class="form-control" id="txtQuestionId" />
+                <div class="mb-3">
+                    <label>Soru</label>
+                    <input type="text" class="form-control" id="txtQuestionText" />
+                </div>
+                <div class="mb-3">
+                    <label>Cevap Tipi</label>
+                    <select class="form-control" id="ddlQuestionType">
+                        <option value="Radio">Tek Seçim (Radio Button)</option>
+                        <option value="Checkbox">Çoklu Seçim (Checkbox)</option>
+                        <option value="Text">Metin (Textbox)</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <input type="checkbox" class="form-check-inline" id="cbQuestionIsActive" checked />
+                    <label>Aktif</label>
+                </div>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-primary btn-sm" id="btnSoruKaydet">Kaydet</button>
+                <button class="btn btn-danger btn-sm" id="btnSoruSil">Sil</button>
+                <button class="btn btn-secondary btn-sm" id="btnSoruVazgec">Vazgeç</button>
+            </div>
+        </div>
+
+        <div class="card" id="cardOption">
+            <div class="card-header"><h3 id="baslikSecenek">Seçenek Ekle</h3></div>
+            <div class="card-body">
+                <input type="hidden" class="form-control" id="txtOptionId" />
+                <input type="hidden" class="form-control" id="txtOptionQuestionId" />
+                <div class="mb-3">
+                    <label>Soru</label>
+                    <input type="text" class="form-control" id="txtOptionQuestionText" readonly />
+                </div>
+                <div class="mb-3">
+                    <label>Seçenek</label>
+                    <input type="text" class="form-control" id="txtOptionText" />
+                </div>
+                <div class="mb-3">
+                    <input type="checkbox" class="form-check-inline" id="cbOptionIsActive" checked />
+                    <label>Aktif</label>
+                </div>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-primary btn-sm" id="btnSecenekKaydet">Kaydet</button>
+                <button class="btn btn-danger btn-sm" id="btnSecenekSil">Sil</button>
+                <button class="btn btn-secondary btn-sm" id="btnSecenekVazgec">Vazgeç</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function(){
+        $("#btnSoruSil").hide();
+        $("#btnSecenekSil").hide();
+        $("#cardOption").hide();
+        $("#txtQuestionId").val("0");
+        $("#txtOptionId").val("0");
+        GetList();
+        function GetList(){
+            $.ajax({
+                url:"/Question/List",
+                method:"Get",
+                data:{ surveyId: $("#txtSurveyId").val() },
+                success:function(d){
+                    DataToTable(d);
+                },
+                error:function(){}
+            });
+        }
+
+        function DataToTable(data){
+
+            $("#tbQuestions tbody").empty();
+            var rows="";
+            $.each(data,function(i,item){
+            rows+="<tr>";
+            rows+="<td>" + item.id + "</td>";
+            rows+="<td><b>" + item.text + "</b>";
+            if (item.questionType == "Checkbox"){
+                rows+=' <span class="badge bg-info ms-2">Çoklu Seçim</span>';
+            }
+            else if (item.questionType == "Text"){
+                rows+=' <span class="badge bg-warning text-dark ms-2">Metin</span>';
+            }
+            else{
+                rows+=' <span class="badge bg-primary ms-2">Tek Seçim</span>';
+            }
+            if (item.questionType == "Text"){
+                rows+='<div class="text-muted small mt-2">Metin cevabı</div>';
+            }
+            else if (item.options != null && item.options.length > 0){
+                rows+='<ul class="list-unstyled mt-2 mb-0">';
+                $.each(item.options,function(j,option){
+                    rows+='<li class="mb-1">';
+                    if (option.isActive){
+                    rows+='<span class="badge bg-success me-2">Aktif</span>';
+                    }
+                    else{
+                    rows+='<span class="badge bg-danger me-2">Pasif</span>';
+                    }
+                    rows+=option.text;
+                    rows+=' <button class="btn btn-link btn-sm btnSecenekEdit" data-id="'+option.id+'" data-question="'+item.id+'">Düzenle</button>';
+                    rows+="</li>";
+                });
+                rows+="</ul>";
+            }
+            else{
+                rows+='<div class="text-muted small mt-2">Seçenek yok</div>';
+            }
+            rows+="</td>";
+            if (item.isActive){
+            rows+='<td><span class="badge bg-success text-white">Aktif</span></td>';
+            }
+            else{
+            rows+='<td><span class="badge bg-danger text-white">Pasif</span></td>';
+            }
+            rows+='<td><button class="btn btn-primary btn-sm btnSoruEdit mb-1" data-id="'+item.id+'">Düzenle</button> ';
+            if (item.questionType != "Text"){
+            rows+='<button class="btn btn-success btn-sm btnSecenekEkle mb-1" data-id="'+item.id+'">Seçenek Ekle</button>';
+            }
+            rows+='</td>';
+            rows+="</tr>"
+            });
+            $("#tbQuestions tbody").append(rows);
+
+
+        }
+
+        function SoruTemizle(){
+            $("#baslikSoru").html("Soru Ekle");
+            $("#txtQuestionId").val("0");
+            $("#txtQuestionText").val("");
+            $("#ddlQuestionType").val("Radio");
+            $("#cbQuestionIsActive").prop("checked", true);
+            $("#btnSoruSil").hide();
+        }
+
+        function SecenekTemizle(){
+            $("#baslikSecenek").html("Seçenek Ekle");
+            $("#txtOptionId").val("0");
+            $("#txtOptionText").val("");
+            $("#cbOptionIsActive").prop("checked", true);
+            $("#btnSecenekSil").hide();
+        }
+
+        function SoruSec(questionId){
+            $("#txtOptionQuestionId").val(questionId);
+            $.ajax({
+                url:"/Question/GetById/"+questionId,
+                method:"Get",
+                data:"",
+                success:function(data){
+                    $("#txtOptionQuestionText").val(data.text);
+                },
+                error:function(){}
+            });
+            $("#cardOption").show();
+        }
+
+        $("#btnSoruKaydet").click(function(){
+        var id=$("#txtQuestionId").val();
+        var text=$("#txtQuestionText").val();
+        var questionType=$("#ddlQuestionType").val();
+        var isActive=$("#cbQuestionIsActive").is(":checked");
+        var surveyId=$("#txtSurveyId").val();
+
+        var question={
+            Id: id,
+            Text:text,
+            QuestionType:questionType,
+            IsActive:isActive,
+            SurveyId:surveyId
+        }
+
+        $.ajax({
+                url:"/Question/AddUpdate",
+                method:"Post",
+                data:question,
+                success:function(d){
+                    alert(d.message);
+                    if (d.status){
+                        if (questionType == "Text" && $("#txtOptionQuestionId").val() == id){
+                            SecenekTemizle();
+                            $("#cardOption").hide();
+                        }
+                        SoruTemizle();
+                        GetList();
+                    }
+                },
+                error:function(){}
+
+        });
+        });
+
+        $(document).on("click",".btnSoruEdit",function(){
+            $("#baslikSoru").html("Soru Düzenle");
+            var id=$(this).attr("data-id");
+            $.ajax({
+                url:"/Question/GetById/"+id,
+                method:"Get",
+                data:"",
+                success:function(data){
+                $("#txtQuestionId").val(data.id);
+                $("#txtQuestionText").val(data.text);
+                $("#ddlQuestionType").val(data.questionType == null ? "Radio" : data.questionType);
+                $("#cbQuestionIsActive").prop("checked", data.isActive);
+                $("#btnSoruSil").show();
+                },
+                error:function(){}
+            });
+
+        });
+
+        $("#btnSoruSil").click(function(){
+            if (!confirm("Soru ve seçenekleri silinecektir, onaylıyor musunuz?")) return;
+            var id=$("#txtQuestionId").val();
+            $.ajax({
+                url:"/Question/Remove/"+id,
+                method:"Post",
+                data:"",
+                success:function(d){
+                    alert(d.message);
+                    if (d.status){
+                        if ($("#txtOptionQuestionId").val() == id){
+                            SecenekTemizle();
+                            $("#cardOption").hide();
+                        }
+                        SoruTemizle();
+                        GetList();
+                    }
+                },
+                error:function(){}
+            });
+        });
+
+        $("#btnSoruVazgec").click(function(){
+            SoruTemizle();
+        });
+
+        $(document).on("click",".btnSecenekEkle",function(){
+            SecenekTemizle();
+            SoruSec($(this).attr("data-id"));
+        });
+
+        $(document).on("click",".btnSecenekEdit",function(){
+            SecenekTemizle();
+            SoruSec($(this).attr("data-question"));
+            $("#baslikSecenek").html("Seçenek Düzenle");
+            var id=$(this).attr("data-id");
+            $.ajax({
+                url:"/Option/GetById/"+id,
+                method:"Get",
+                data:"",
+                success:function(data){
+                $("#txtOptionId").val(data.id);
+                $("#txtOptionText").val(data.text);
+                $("#cbOptionIsActive").prop("checked", data.isActive);
+                $("#btnSecenekSil").show();
+                },
+                error:function(){}
+            });
+
+        });
+
+        $("#btnSecenekKaydet").click(function(){
+        var id=$("#txtOptionId").val();
+        var text=$("#txtOptionText").val();
+        var isActive=$("#cbOptionIsActive").is(":checked");
+        var questionId=$("#txtOptionQuestionId").val();
+
+        var option={
+            Id: id,
+            Text:text,
+            IsActive:isActive,
+            QuestionId:questionId
+        }
+
+        $.ajax({
+                url:"/Option/AddUpdate",
+                method:"Post",
+                data:option,
+                success:function(d){
+                    alert(d.message);
+                    if (d.status){
+                        SecenekTemizle();
+                        GetList();
+                    }
+                },
+                error:function(){}
+
+        });
+        });
+
+        $("#btnSecenekSil").click(function(){
+            if (!confirm("Seçenek silinecektir, onaylıyor musunuz?")) return;
+            var id=$("#txtOptionId").val();
+            $.ajax({
+                url:"/Option/Delete/"+id,
+                method:"Post",
+                data:"",
+                success:function(d){
+                    alert(d.message);
+                    if (d.status){
+                        SecenekTemizle();
+                        GetList();
+                    }
+                },
+                error:function(){}
+            });
+        });
+
+        $("#btnSecenekVazgec").click(function(){
+            SecenekTemizle();
+            $("#cardOption").hide();
+        });
+
+});
+    </script>
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,88 @@
+@{
+    Layout = null;
+}
+@model RegisterModel
+
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Yeni Kayıt - Anket Portalı</title>
+
+    <link rel="icon" type="image/svg+xml" href="~/metis/images/favicon.svg">
+
+    <!-- Metis tema stilleri (Bootstrap 5) -->
+    <link href="~/metis/metis.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="auth-layout">
+        <main class="auth-main">
+            <div class="auth-topbar">
+                <a class="auth-brand" asp-controller="Home" asp-action="Index">
+                    <img src="~/metis/images/logo.svg" alt="">
+                    <span>Anket Portalı</span>
+                </a>
+            </div>
+
+            <div class="auth-body">
+                <div class="auth-heading">
+                    <h1>Yeni Kayıt</h1>
+                    <p>Anket oluşturmak için üye olunuz.</p>
+                </div>
+
+                <form class="auth-form" asp-action="Register" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="UserName"></label>
+                        <input class="form-control" asp-for="UserName" placeholder="Kullanıcı Adı">
+                        <span class="text-danger small" asp-validation-for="UserName"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Email"></label>
+                        <input class="form-control" asp-for="Email" placeholder="E-Posta Adresi">
+                        <span class="text-danger small" asp-validation-for="Email"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="FullName"></label>
+                        <input class="form-control" asp-for="FullName" placeholder="Adı Soyadı">
+                        <span class="text-danger small" asp-validation-for="FullName"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Password"></label>
+                        <input type="password" class="form-control" asp-for="Password" placeholder="Parola">
+                        <span class="text-danger small" asp-validation-for="Password"></span>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" asp-for="PasswordConfirm"></label>
+                        <input type="password" class="form-control" asp-for="PasswordConfirm" placeholder="Parola Tekrar">
+                        <span class="text-danger small" asp-validation-for="PasswordConfirm"></span>
+                    </div>
+
+                    <input type="submit" class="btn btn-primary w-100" value="Kayıt Ol" />
+                </form>
+
+                <p class="auth-footnote">Zaten üye misiniz? <a asp-action="Login">Oturum Aç</a></p>
+            </div>
+        </main>
+
+        <aside class="auth-aside">
+            <div class="auth-aside-inner">
+                <p class="auth-quote">Anket oluşturun, paylaşın, sonuçları anında görün.</p>
+                <ul class="auth-points">
+                    <li><i class="bi bi-check"></i><span>Tek seçim, çoklu seçim ve metin cevaplı sorular.</span></li>
+                    <li><i class="bi bi-check"></i><span>Her katılımcının cevaplarını ayrı ayrı inceleyin.</span></li>
+                    <li><i class="bi bi-check"></i><span>Kendi anketlerinizi oluşturun ve yönetin.</span></li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await Component.InvokeAsync("Notyf")
+</body>
+</html>

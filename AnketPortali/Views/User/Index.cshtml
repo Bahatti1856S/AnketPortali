@@ -1,0 +1,55 @@
+@model List<UserModel>
+
+<div class="row">
+	<div class="col-md-12">
+		<div class="card">
+			<div class="card-header"><h3>Kullanıcılar</h3></div>
+			<div class="card-body">
+				<a asp-action="Add"  class="btn btn-outline-primary mb-3">Ekle</a>
+				<table class="table table-hover">
+					<thead>
+						<tr>
+							<th>Adı Soyadı</th>
+							<th>E-Posta</th>
+							<th>Kullanıcı Adı</th>
+							<th>Rol</th>
+							<th>Düzenle - Sil</th>
+						</tr>
+					</thead>
+
+					<tbody>
+						@foreach (var item in Model)
+						{
+							<tr>
+								<td>@item.FullName</td>
+								<td>@item.Email</td>
+								<td>@item.UserName</td>
+								<td>
+									@if (item.Role == "Admin")
+									{
+										<span class="badge bg-success text-white me-2">Yönetici Üye</span>
+									}
+									else
+									{
+										<span class="badge bg-info text-white me-2">Normal Üye</span>
+									}
+
+								</td>
+								<td>
+									<a asp-action="Update" asp-route-id="@item.Id" class="btn btn-outline-primary">Düzenle</a>
+									<a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger">Sil</a>
+								</td>
+							</tr>
+						}
+
+					</tbody>
+				</table>
+
+
+			</div>
+			<div class="card-footer">
+				Toplam Kullanıcı Sayısı : @Model.Count
+			</div>
+		</div>
+	</div>
+</div>

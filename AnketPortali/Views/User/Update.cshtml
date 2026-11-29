@@ -1,0 +1,43 @@
+
+@model UserModel
+
+<div class="row">
+	<div class="col-md-6">
+		<div class="card">
+			<div class="card-header"><h3>Kullanıcı Düzenle</h3></div>
+			<div class="card-body">
+				<form asp-action="Update" method="post">
+					<input asp-for="Id" type="hidden" />
+					<div class="mb-3">
+						<label asp-for="FullName"></label>
+						<input asp-for="FullName" class="form-control" />
+						<span asp-validation-for="FullName" class="text-danger"></span>
+					</div>
+					<div class="mb-3">
+						<label asp-for="UserName"></label>
+						<input asp-for="UserName" class="form-control" readonly />
+						<span asp-validation-for="UserName" class="text-danger"></span>
+					</div>
+					<div class="mb-3">
+						<label asp-for="Email"></label>
+						<input asp-for="Email" class="form-control" />
+						<span asp-validation-for="Email" class="text-danger"></span>
+					</div>
+
+					<div class="mb-3">
+						<label asp-for="Role"></label>
+						<select asp-for="Role" class="form-control">
+							<option value="Uye">Normal Üye</option>
+							<option value="Admin">Yönetici Üye</option>
+						</select>
+					</div>
+					<div class="mb-3">
+
+						<input type="submit" value="Kaydet" class="btn btn-outline-primary" />
+						<a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+</div>

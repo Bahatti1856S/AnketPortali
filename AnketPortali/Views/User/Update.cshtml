@@ -15,7 +15,7 @@
 					</div>
 					<div class="mb-3">
 						<label asp-for="UserName"></label>
-						<input asp-for="UserName" class="form-control" readonly />
+						<input asp-for="UserName" class="form-control" />
 						<span asp-validation-for="UserName" class="text-danger"></span>
 					</div>
 					<div class="mb-3">
@@ -26,9 +26,7 @@
 
 					<div class="mb-3">
 						<label asp-for="Role"></label>
-						<select asp-for="Role" class="form-control">
-							<option value="Uye">Normal Üye</option>
-							<option value="Admin">Yönetici Üye</option>
+						<select asp-for="Role" asp-items="ViewBag.Roles" class="form-control">
 						</select>
 					</div>
 					<div class="mb-3">
@@ -41,3 +39,6 @@
 		</div>
 	</div>
 </div>
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+}

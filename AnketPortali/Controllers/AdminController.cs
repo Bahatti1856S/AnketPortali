@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -17,22 +18,22 @@ namespace AnketPortali.Controllers
         private readonly CategoryRepository _categoryRepository;
         private readonly QuestionRepository _questionRepository;
         private readonly AnswerRepository _answerRepository;
-        private readonly UserRepository _userRepository;
+        private readonly UserManager<AppUser> _userManager;
         private readonly IMapper _mapper;
 
-        public AdminController(SurveyRepository surveyRepository, CategoryRepository categoryRepository, QuestionRepository questionRepository, AnswerRepository answerRepository, UserRepository userRepository, IMapper mapper)
+        public AdminController(SurveyRepository surveyRepository, CategoryRepository categoryRepository, QuestionRepository questionRepository, AnswerRepository answerRepository, UserManager<AppUser> userManager, IMapper mapper)
         {
             _surveyRepository = surveyRepository;
             _categoryRepository = categoryRepository;
             _questionRepository = questionRepository;
             _answerRepository = answerRepository;
-            _userRepository = userRepository;
+            _userManager = userManager;
             _mapper = mapper;
         }
 
         public async Task<IActionResult> Index()
         {
-            var userId = Convert.ToInt32(User.FindFirstValue(ClaimTypes.NameIdentifier));
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             // Admin tüm anketleri, üye sadece kendi anketlerini görür
             var surveys = new List<Survey>();
@@ -50,8 +51,8 @@ namespace AnketPortali.Controllers
             model.SurveyCount = surveys.Count;
             model.ActiveSurveyCount = surveys.Count(s => s.IsActive);
             model.QuestionCount = await _questionRepository.Where(s => surveyIds.Contains(s.SurveyId)).CountAsync();
-            model.UserCount = await _userRepository.Where(s => s.Role == "Uye").CountAsync();
-            model.AdminCount = await _userRepository.Where(s => s.Role == "Admin").CountAsync();
+            model.UserCount = (await _userManager.GetUsersInRoleAsync("Uye")).Count;
+            model.AdminCount = (await _userManager.GetUsersInRoleAsync("Admin")).Count;
             model.CategoryCount = await _categoryRepository.Where(s => s.IsActive).CountAsync();
 
             // Cevaplanan anket: en az bir sorusuna cevap verilmiş anket
@@ -68,7 +69,7 @@ namespace AnketPortali.Controllers
                 survey.CategoryName = category != null ? category.Name : "-";
                 if (survey.UserId != null)
                 {
-                    var user = await _userRepository.GetByIdAsync(survey.UserId.Value);
+                    var user = await _userManager.FindByIdAsync(survey.UserId);
                     survey.UserFullName = user != null ? user.FullName : "-";
                 }
                 else

@@ -172,7 +172,7 @@ namespace AnketPortali.Controllers
             {
                 return false;
             }
-            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             return survey.UserId == userId;
         }
 

@@ -82,6 +82,13 @@
 								</a>
 							</li>
 
+							<li class="nav-item">
+								<a class="nav-link" asp-controller="Home" asp-action="Index">
+									<i class="bi bi-house"></i>
+									<span>Siteye Git</span>
+								</a>
+							</li>
+
 							@if (User.IsInRole("Admin"))
 							{
 								<li class="nav-item">
@@ -95,6 +102,13 @@
 									<a class="nav-link" asp-controller="User" asp-action="Index">
 										<i class="bi bi-people"></i>
 										<span>Kullanıcılar</span>
+									</a>
+								</li>
+
+								<li class="nav-item">
+									<a class="nav-link" asp-controller="Role" asp-action="Index">
+										<i class="bi bi-shield-lock"></i>
+										<span>Roller</span>
 									</a>
 								</li>
 							}
@@ -153,6 +167,7 @@
 
 	<!-- Sidebar aç/kapat -->
 	<script src="~/js/site.js" asp-append-version="true"></script>
+	<script src="~/js/signalr.js"></script>
 	@await RenderSectionAsync("Scripts", required: false)
 
 	@await Component.InvokeAsync("Notyf")

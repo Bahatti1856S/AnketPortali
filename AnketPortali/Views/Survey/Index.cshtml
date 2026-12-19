@@ -30,7 +30,7 @@
 								<th>Oluşturan</th>
 							}
 							<th>Durumu</th>
-							<th>Düzenle - Sil</th>
+							<th>İşlemler</th>
 
 						</tr>
 					</thead>
@@ -57,6 +57,7 @@
 									}
 								</td>
 								<td>
+									<a class="btn btn-outline-success" asp-controller="Survey" asp-action="Results" asp-route-id="@survey.Id">Sonuçlar</a>
 									<a class="btn btn-outline-primary" asp-controller="Survey" asp-action="Update" asp-route-id="@survey.Id">Düzenle</a>
 									<a class="btn btn-outline-danger" asp-controller="Survey" asp-action="Delete" asp-route-id="@survey.Id">Sil</a>
 								</td>

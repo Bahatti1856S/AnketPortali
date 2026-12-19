@@ -1,0 +1,86 @@
+@model FillModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="mb-0">@Model.Title</h3>
+            </div>
+            <div class="card-body">
+                <p class="mb-0">@Model.Description</p>
+            </div>
+        </div>
+
+        @if (Model.IsAnswered)
+        {
+            <div class="alert alert-warning">Bu ankete daha önce katıldınız.</div>
+            <a asp-controller="Home" asp-action="MySurveys" class="btn btn-outline-primary">Katıldığım Anketler</a>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Anketlere Dön</a>
+        }
+        else if (Model.Questions.Count == 0)
+        {
+            <div class="alert alert-info">Bu ankette henüz soru bulunmamaktadır.</div>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Anketlere Dön</a>
+        }
+        else
+        {
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger">@ViewBag.Error</div>
+            }
+
+            <form asp-controller="Home" asp-action="Survey" asp-route-id="@Model.SurveyId" method="post">
+                @{
+                    var no = 1;
+                }
+                @foreach (var question in Model.Questions)
+                {
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="mb-0">@no. @question.Text</h5>
+                            @if (question.QuestionType == "Checkbox")
+                            {
+                                <small class="text-muted">Birden fazla seçenek işaretleyebilirsiniz.</small>
+                            }
+                        </div>
+                        <div class="card-body">
+                            @if (question.QuestionType == "Text")
+                            {
+                                <textarea class="form-control" name="t_@question.Id" rows="3"></textarea>
+                            }
+                            else if (question.Options != null)
+                            {
+                                foreach (var option in question.Options)
+                                {
+                                    <div class="form-check">
+                                        @if (question.QuestionType == "Checkbox")
+                                        {
+                                            <input class="form-check-input" type="checkbox" name="q_@question.Id" id="o_@option.Id" value="@option.Id" />
+                                        }
+                                        else
+                                        {
+                                            <input class="form-check-input" type="radio" name="q_@question.Id" id="o_@option.Id" value="@option.Id" required />
+                                        }
+                                        <label class="form-check-label" for="o_@option.Id">@option.Text</label>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+                    no++;
+                }
+
+                <div class="mb-4">
+                    <button type="submit" class="btn btn-primary">Gönder</button>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                </div>
+            </form>
+        }
+
+    </div>
+</div>

@@ -2,6 +2,8 @@ using AspNetCoreHero.ToastNotification.Abstractions;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using AnketPortali.Hubs;
 using AnketPortali.Models;
 using AnketPortali.Repositories;
 using AnketPortali.ViewModels;
@@ -16,13 +18,15 @@ namespace AnketPortali.Controllers
         private readonly SurveyRepository _surveyRepository;
         private readonly IMapper _mapper;
         private readonly INotyfService _notify;
+        private readonly IHubContext<GeneralHub> _generalHub;
 
-        public CategoryController(CategoryRepository categoryRepository, IMapper mapper, INotyfService notify, SurveyRepository surveyRepository)
+        public CategoryController(CategoryRepository categoryRepository, IMapper mapper, INotyfService notify, SurveyRepository surveyRepository, IHubContext<GeneralHub> generalHub)
         {
             _categoryRepository = categoryRepository;
             _surveyRepository = surveyRepository;
             _mapper = mapper;
             _notify = notify;
+            _generalHub = generalHub;
         }
 
         public async Task<IActionResult> Index()
@@ -55,6 +59,9 @@ namespace AnketPortali.Controllers
             category.Created = DateTime.Now;
             category.Updated = DateTime.Now;
             await _categoryRepository.AddAsync(category);
+
+            int catCount = _categoryRepository.Where(c => c.IsActive == true).Count();
+            await _generalHub.Clients.All.SendAsync("onCategoryAdd", catCount);
             _notify.Success("Kategori Eklendi.");
 
             return RedirectToAction("Index");
@@ -80,6 +87,8 @@ namespace AnketPortali.Controllers
             category.IsActive = model.IsActive;
             category.Updated = DateTime.Now;
             await _categoryRepository.UpdateAsync(category);
+            int catCount = _categoryRepository.Where(c => c.IsActive == true).Count();
+            await _generalHub.Clients.All.SendAsync("onCategoryUpdate", catCount);
             _notify.Success("Kategori Güncellendi.");
             return RedirectToAction("Index");
         }
@@ -104,6 +113,8 @@ namespace AnketPortali.Controllers
             }
 
             await _categoryRepository.DeleteAsync(model.Id);
+            int catCount = _categoryRepository.Where(c => c.IsActive == true).Count();
+            await _generalHub.Clients.All.SendAsync("onCategoryDelete", catCount);
             _notify.Success("Kategori Silindi.");
             return RedirectToAction("Index");
         }

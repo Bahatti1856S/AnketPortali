@@ -22,10 +22,13 @@ namespace AnketPortali.ViewModels
 
         public string ? CategoryName { get; set; }
 
-        public int? UserId { get; set; }
+        public string? UserId { get; set; }
 
         [Display(Name = "Oluşturan")]
         public string ? UserFullName { get; set; }
+
+        [Display(Name = "Soru Sayısı")]
+        public int QuestionCount { get; set; }
 
     }
 }

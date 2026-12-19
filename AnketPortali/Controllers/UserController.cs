@@ -1,8 +1,11 @@
 using AspNetCoreHero.ToastNotification.Abstractions;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using NETCore.Encrypt.Extensions;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
+using AnketPortali.Hubs;
 using AnketPortali.Models;
 using AnketPortali.Repositories;
 using AnketPortali.ViewModels;
@@ -13,25 +16,34 @@ namespace AnketPortali.Controllers
     public class UserController : Controller
     {
 
-        private readonly UserRepository _userRepository;
+        private readonly UserManager<AppUser> _userManager;
+        private readonly RoleManager<AppRole> _roleManager;
         private readonly SurveyRepository _surveyRepository;
         private readonly IMapper _mapper;
         private readonly INotyfService _notyf;
-        private readonly IConfiguration _config;
-        public UserController(UserRepository userRepository, IMapper mapper, INotyfService notyf, IConfiguration config, SurveyRepository surveyRepository)
+        private readonly IHubContext<GeneralHub> _generalHub;
+        public UserController(UserManager<AppUser> userManager, RoleManager<AppRole> roleManager, IMapper mapper, INotyfService notyf, SurveyRepository surveyRepository, IHubContext<GeneralHub> generalHub)
         {
-            _userRepository = userRepository;
+            _userManager = userManager;
+            _roleManager = roleManager;
             _mapper = mapper;
             _notyf = notyf;
-            _config = config;
             _surveyRepository = surveyRepository;
+            _generalHub = generalHub;
         }
 
 
         public async Task<IActionResult> Index()
         {
-            var users = await _userRepository.GetAllAsync();
+            var users = _userManager.Users.ToList();
             var userModels = _mapper.Map<List<UserModel>>(users);
+
+            foreach (var item in userModels)
+            {
+                var user = await _userManager.FindByIdAsync(item.Id);
+                var roles = await _userManager.GetRolesAsync(user);
+                item.Roles = string.Join(", ", roles);
+            }
 
             return View(userModels);
         }
@@ -39,70 +51,94 @@ namespace AnketPortali.Controllers
 
         public IActionResult Add()
         {
+            ViewBag.Roles = RoleList();
             return View();
         }
         [HttpPost]
         public async Task<IActionResult> Add(RegisterModel model)
         {
+            ViewBag.Roles = RoleList();
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
             if (model.Password != model.PasswordConfirm)
             {
                 _notyf.Error("Parolalar Uyuşmuyor!");
                 return View(model);
             }
-            if (_userRepository.Where(s => s.UserName == model.UserName).Count() > 0)
+
+            var identityResult = await _userManager.CreateAsync(new() { UserName = model.UserName, Email = model.Email, FullName = model.FullName }, model.Password);
+
+            if (!identityResult.Succeeded)
             {
-                _notyf.Error("Girilen Kullanıcı Adı Kayıtlıdır!");
+                foreach (var item in identityResult.Errors)
+                {
+                    ModelState.AddModelError("", item.Description);
+                    _notyf.Error(item.Description);
+                }
+
                 return View(model);
             }
-            if (_userRepository.Where(s => s.Email == model.Email).Count() > 0)
+
+            // seçilen rol eklenir, seçilmezse Uye rolü eklenir
+            var user = await _userManager.FindByNameAsync(model.UserName);
+            if (string.IsNullOrEmpty(model.Role))
             {
-                _notyf.Error("Girilen E-Posta Adresi Kayıtlıdır!");
-                return View(model);
+                model.Role = "Uye";
             }
+            await _userManager.AddToRoleAsync(user, model.Role);
 
-
-            var hashedpass = MD5Hash(model.Password);
-            var user = new User();
-            user.FullName = model.FullName;
-            user.UserName = model.UserName;
-            user.Password = hashedpass;
-            user.Email = model.Email;
-            if (model.Role == "Admin")
-            {
-                user.Role = "Admin";
-            }
-            else
-            {
-                user.Role = "Uye";
-            }
-            user.IsActive = true;
-            user.Created = DateTime.Now;
-            user.Updated = DateTime.Now;
-            await _userRepository.AddAsync(user);
-
-
+            int userCount = (await _userManager.GetUsersInRoleAsync("Uye")).Count;
+            await _generalHub.Clients.All.SendAsync("onUserAdd", userCount);
             _notyf.Success("Üye Kaydı Yapılmıştır.");
 
             return RedirectToAction("Index");
         }
-        public async Task<IActionResult> Update(int id)
+        public async Task<IActionResult> Update(string id)
         {
 
-            var user = await _userRepository.GetByIdAsync(id);
+            var user = await _userManager.FindByIdAsync(id);
+            if (user == null)
+            {
+                _notyf.Error("Kullanıcı bulunamadı!");
+                return RedirectToAction("Index");
+            }
             var userModel = _mapper.Map<UserModel>(user);
+            var roles = await _userManager.GetRolesAsync(user);
+            userModel.Role = roles.FirstOrDefault();
+            ViewBag.Roles = RoleList();
             return View(userModel);
         }
 
         [HttpPost]
         public async Task<IActionResult> Update(UserModel model)
         {
-            var user = await _userRepository.GetByIdAsync(model.Id);
+            ViewBag.Roles = RoleList();
 
-
-
-            if (model.Role == "Uye" && user.Role == "Admin")
+            if (!ModelState.IsValid)
             {
-                if (_userRepository.Where(s => s.Role == "Admin").Count() < 2)
+                return View(model);
+            }
+
+            var user = await _userManager.FindByIdAsync(model.Id);
+            if (user == null)
+            {
+                _notyf.Error("Kullanıcı bulunamadı!");
+                return RedirectToAction("Index");
+            }
+            if (!string.IsNullOrEmpty(model.Role) && !await _roleManager.RoleExistsAsync(model.Role))
+            {
+                _notyf.Error("Seçilen rol bulunamadı!");
+                return View(model);
+            }
+            var roles = await _userManager.GetRolesAsync(user);
+
+            if (roles.Contains("Admin") && model.Role != "Admin")
+            {
+                var admins = await _userManager.GetUsersInRoleAsync("Admin");
+                if (admins.Count < 2)
                 {
                     _notyf.Error("Sistemde En Az Bir Adet Yönetici Üye Olması Gerekir!");
                     return View(model);
@@ -111,15 +147,38 @@ namespace AnketPortali.Controllers
             }
             user.FullName = model.FullName;
             user.Email = model.Email;
-            user.Role = model.Role;
-            user.Updated = DateTime.Now;
-            await _userRepository.UpdateAsync(user);
+            user.UserName = model.UserName;
+            var identityResult = await _userManager.UpdateAsync(user);
+
+            if (!identityResult.Succeeded)
+            {
+                foreach (var item in identityResult.Errors)
+                {
+                    ModelState.AddModelError("", item.Description);
+                    _notyf.Error(item.Description);
+                }
+
+                return View(model);
+            }
+
+            // eski rollerden çıkarılır, seçilen rol eklenir
+            if (!string.IsNullOrEmpty(model.Role))
+            {
+                await _userManager.RemoveFromRolesAsync(user, roles);
+                await _userManager.AddToRoleAsync(user, model.Role);
+            }
+
             _notyf.Success("Kullanıcı Güncellendi");
             return RedirectToAction("Index");
         }
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(string id)
         {
-            var user = await _userRepository.GetByIdAsync(id);
+            var user = await _userManager.FindByIdAsync(id);
+            if (user == null)
+            {
+                _notyf.Error("Kullanıcı bulunamadı!");
+                return RedirectToAction("Index");
+            }
             var userModel = _mapper.Map<UserModel>(user);
             return View(userModel);
         }
@@ -127,15 +186,20 @@ namespace AnketPortali.Controllers
         [HttpPost]
         public async Task<IActionResult> Delete(UserModel model)
         {
-            var user = await _userRepository.GetByIdAsync(model.Id);
-
-
-            if (user.Role == "Admin")
+            var user = await _userManager.FindByIdAsync(model.Id);
+            if (user == null)
             {
-                if (_userRepository.Where(s => s.Role == "Admin").Count() < 2)
+                _notyf.Error("Kullanıcı bulunamadı!");
+                return RedirectToAction("Index");
+            }
+            var userModel = _mapper.Map<UserModel>(user);
+
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                var admins = await _userManager.GetUsersInRoleAsync("Admin");
+                if (admins.Count < 2)
                 {
                     _notyf.Error("Sistemde En Az Bir Adet Yönetici Üye Olması Gerekir!");
-                    var userModel = _mapper.Map<UserModel>(user);
                     return View(userModel);
                 }
 
@@ -144,21 +208,26 @@ namespace AnketPortali.Controllers
             if (_surveyRepository.Where(s => s.UserId == model.Id).Count() > 0)
             {
                 _notyf.Error("Bu kullanıcıya ait anketler var, önce anketleri silin!");
-                var userModel = _mapper.Map<UserModel>(user);
                 return View(userModel);
             }
 
-            await _userRepository.DeleteAsync(model.Id);
+            await _userManager.DeleteAsync(user);
+            int userCount = (await _userManager.GetUsersInRoleAsync("Uye")).Count;
+            await _generalHub.Clients.All.SendAsync("onUserDelete", userCount);
 
             _notyf.Success("Kullanıcı Silindi");
             return RedirectToAction("Index");
         }
-        public string MD5Hash(string pass)
+
+        private List<SelectListItem> RoleList()
         {
-            var salt = _config.GetValue<string>("AppSettings:MD5Salt");
-            var password = pass + salt;
-            var hashed = password.MD5();
-            return hashed;
+            var roles = _roleManager.Roles.ToList();
+            var roleList = roles.Select(x => new SelectListItem
+            {
+                Text = x.Name,
+                Value = x.Name
+            }).ToList();
+            return roleList;
         }
 
     }

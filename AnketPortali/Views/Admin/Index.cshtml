@@ -13,6 +13,12 @@
     </a>
 </div>
 
+<div class="row">
+    <div class="col-md-6">
+        <div id="divResult"></div>
+    </div>
+</div>
+
 <div class="row g-3 g-lg-4 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="card stats-card">
@@ -25,7 +31,7 @@
                     </div>
                     <div class="flex-grow-1 ms-3">
                         <p class="h6 mb-0 text-muted">@(User.IsInRole("Admin") ? "Toplam Anket" : "Anketlerim")</p>
-                        <div class="h3 mb-0">@Model.SurveyCount</div>
+                        <div class="h3 mb-0" id="surveyCount">@Model.SurveyCount</div>
                         <small class="text-muted">@Model.QuestionCount soru</small>
                     </div>
                 </div>
@@ -63,7 +69,7 @@
                     </div>
                     <div class="flex-grow-1 ms-3">
                         <p class="h6 mb-0 text-muted">Üye Sayısı</p>
-                        <div class="h3 mb-0">@Model.UserCount</div>
+                        <div class="h3 mb-0" id="userCount">@Model.UserCount</div>
                         <small class="text-muted">+ @Model.AdminCount yönetici</small>
                     </div>
                 </div>
@@ -82,8 +88,8 @@
                     </div>
                     <div class="flex-grow-1 ms-3">
                         <p class="h6 mb-0 text-muted">Cevaplanan Anket</p>
-                        <div class="h3 mb-0">@Model.AnsweredSurveyCount</div>
-                        <small class="text-muted">@Model.CategoryCount aktif kategori</small>
+                        <div class="h3 mb-0" id="answeredCount">@Model.AnsweredSurveyCount</div>
+                        <small class="text-muted"><span id="catCount">@Model.CategoryCount</span> aktif kategori</small>
                     </div>
                 </div>
             </div>
@@ -152,3 +158,117 @@
         </div>
     </div>
 </div>
+
+@if (User.IsInRole("Admin"))
+{
+    @section Scripts {
+    <script>
+        // HUB Bağlantı
+        var connectionHub = new signalR.HubConnectionBuilder()
+            .withUrl("/general-hub", signalR.HttpTransportType.WebSockets)
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        // Category HUB
+        connectionHub.on("onCategoryAdd", (d) => {
+            $("#catCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Kategori Eklendi")
+                .fadeOut(5000);
+        });
+        connectionHub.on("onCategoryUpdate", (d) => {
+            $("#catCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Kategori Güncellendi")
+                .fadeOut(5000);
+        });
+        connectionHub.on("onCategoryDelete", (d) => {
+            $("#catCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Kategori Silindi")
+                .fadeOut(5000);
+        });
+
+        // Survey HUB
+        connectionHub.on("onSurveyAdd", (d) => {
+            $("#surveyCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Yeni Anket Eklendi")
+                .fadeOut(5000);
+        });
+        connectionHub.on("onSurveyUpdate", (d) => {
+            $("#surveyCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Anket Güncellendi")
+                .fadeOut(5000);
+        });
+        connectionHub.on("onSurveyDelete", (d) => {
+            $("#surveyCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Anket Silindi")
+                .fadeOut(5000);
+        });
+
+        // User HUB
+        connectionHub.on("onUserAdd", (d) => {
+            $("#userCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Yeni Üye Kaydoldu")
+                .fadeOut(5000);
+        });
+        connectionHub.on("onUserDelete", (d) => {
+            $("#userCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .html("Üye Silindi")
+                .fadeOut(5000);
+        });
+
+        // Answer HUB
+        connectionHub.on("onAnswerAdd", (d, title) => {
+            $("#answeredCount").html(d);
+            $("#divResult")
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .text("'" + title + "' anketi cevaplandı")
+                .fadeOut(5000);
+        });
+
+
+        // start connection
+        function fullfilled() {
+            console.log("Bağlantı Başarılı");
+        }
+        function rejected() {
+            console.log("Bağlantı Hatalı");
+
+        }
+        connectionHub.start().then(fullfilled, rejected);
+
+    </script>
+    }
+}

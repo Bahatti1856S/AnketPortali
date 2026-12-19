@@ -1,0 +1,41 @@
+@model List<RoleModel>
+
+<div class="row">
+	<div class="col-md-12">
+		<div class="card">
+			<div class="card-header"><h3>Roller</h3></div>
+			<div class="card-body">
+				<a asp-action="Add" class="btn btn-outline-primary mb-3">Ekle</a>
+				<table class="table table-hover">
+					<thead>
+						<tr>
+							<th>Rol Adı</th>
+							<th>Kullanıcı Sayısı</th>
+							<th>Düzenle - Sil</th>
+						</tr>
+					</thead>
+					<tbody>
+						@foreach (var role in Model)
+						{
+							<tr>
+								<td>@role.Name</td>
+								<td>@role.UserCount</td>
+								<td>
+									<a asp-action="Update" asp-route-id="@role.Id" class="btn btn-outline-primary">Düzenle</a>
+									<a asp-action="Delete" asp-route-id="@role.Id" class="btn btn-outline-danger">Sil</a>
+
+								</td>
+							</tr>
+						}
+
+
+					</tbody>
+
+				</table>
+
+			</div>
+			<div class="card-footer">Toplam Rol Sayısı : @Model.Count</div>
+		</div>
+
+	</div>
+</div>

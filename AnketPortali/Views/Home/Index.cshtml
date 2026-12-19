@@ -1,10 +1,46 @@
-﻿@{
+@model List<SurveyModel>
+@{
     Layout = "_Layout";
-    ViewData["Title"] = "Ana Sayfa";
+    ViewData["Title"] = "Anketler";
+    var categories = ViewBag.Categories as List<CategoryModel>;
+    int categoryId = ViewBag.CategoryId;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Anket Portalı</h1>
-    <p>Anket Hazırlama Portalına Hoş Geldiniz.</p>
-    <a asp-controller="Home" asp-action="Login" class="btn btn-primary">Oturum Aç</a>
+<div class="mb-4">
+    <h1 class="h3">Anketler</h1>
+    <p class="text-muted mb-0">Anket Hazırlama Portalına hoş geldiniz. Aşağıdaki anketlerden birine katılabilirsiniz.</p>
+</div>
+
+<div class="mb-4">
+    <a asp-controller="Home" asp-action="Index" class="btn btn-sm @(categoryId == 0 ? "btn-primary" : "btn-outline-primary") mb-1">Tümü</a>
+    @foreach (var category in categories)
+    {
+        <a asp-controller="Home" asp-action="Index" asp-route-categoryId="@category.Id" class="btn btn-sm @(categoryId == category.Id ? "btn-primary" : "btn-outline-primary") mb-1">@category.Name</a>
+    }
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Henüz aktif anket bulunmamaktadır.</div>
+}
+
+<div class="row">
+    @foreach (var survey in Model)
+    {
+        <div class="col-md-6 col-lg-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <span class="badge bg-secondary">@survey.CategoryName</span>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title">@survey.Title</h5>
+                    <p class="card-text">@survey.Description</p>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <small class="text-muted">Soru Sayısı : @survey.QuestionCount</small>
+                    <a asp-controller="Home" asp-action="Survey" asp-route-id="@survey.Id" class="btn btn-primary btn-sm">Ankete Katıl</a>
+                </div>
+            </div>
+        </div>
+    }
 </div>

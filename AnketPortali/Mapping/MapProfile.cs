@@ -12,7 +12,7 @@ namespace AnketPortali.Mapping
             CreateMap<Survey, SurveyModel>().ReverseMap();
             CreateMap<Question, QuestionModel>().ReverseMap();
             CreateMap<Option, OptionModel>().ReverseMap();
-            CreateMap<User, UserModel>().ReverseMap();
+            CreateMap<AppUser, UserModel>().ReverseMap();
         }
     }
 }

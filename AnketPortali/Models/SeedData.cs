@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using NETCore.Encrypt.Extensions;
 
 namespace AnketPortali.Models
 {
@@ -17,7 +16,7 @@ namespace AnketPortali.Models
                 );
 
             modelBuilder.Entity<Survey>().HasData(
-                new Survey() { Id = 1, Title = "Ders Memnuniyet Anketi", Description = "Dönem sonu ders memnuniyet anketi", CategoryId = 1, UserId = 1, IsActive = true, Created = tarih, Updated = tarih }
+                new Survey() { Id = 1, Title = "Ders Memnuniyet Anketi", Description = "Dönem sonu ders memnuniyet anketi", CategoryId = 1, IsActive = true, Created = tarih, Updated = tarih }
                 );
 
             modelBuilder.Entity<Question>().HasData(
@@ -27,10 +26,6 @@ namespace AnketPortali.Models
             modelBuilder.Entity<Option>().HasData(
                 new Option() { Id = 1, Text = "Evet", QuestionId = 1, IsActive = true, Created = tarih, Updated = tarih },
                 new Option() { Id = 2, Text = "Hayır", QuestionId = 1, IsActive = true, Created = tarih, Updated = tarih }
-                );
-
-            modelBuilder.Entity<User>().HasData(
-                new User() { Id = 1, FullName = "Yönetici", UserName = "admin", Email = "admin@anketportali.com", Password = ("123456" + "QWERT.5123!ASD").MD5(), Role = "Admin", IsActive = true, Created = tarih, Updated = tarih }
                 );
 
         }

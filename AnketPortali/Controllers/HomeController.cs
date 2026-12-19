@@ -5,9 +5,15 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using NETCore.Encrypt.Extensions;
 using AnketPortali.Models;
-using AnketPortali.Repositories;
 using AnketPortali.ViewModels;
 using AspNetCoreHero.ToastNotification.Abstractions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using AutoMapper;
+using AnketPortali.Repositories;
+using Microsoft.AspNetCore.SignalR;
+using AnketPortali.Hubs;
 
 namespace AnketPortali.Controllers
 {
@@ -15,19 +21,201 @@ namespace AnketPortali.Controllers
     {
         private readonly ILogger<HomeController> _logger;
         private readonly IConfiguration _config;
-        private readonly UserRepository _userRepository;
         private readonly INotyfService _notyf;
-        public HomeController(ILogger<HomeController> logger, IConfiguration config, UserRepository userRepository, INotyfService notyf)
+
+        private readonly UserManager<AppUser> _userManager;
+        private readonly SignInManager<AppUser> _signInManager;
+        private readonly RoleManager<AppRole> _roleManager;
+
+        private readonly SurveyRepository _surveyRepository;
+        private readonly CategoryRepository _categoryRepository;
+        private readonly QuestionRepository _questionRepository;
+        private readonly OptionRepository _optionRepository;
+        private readonly AnswerRepository _answerRepository;
+        private readonly IMapper _mapper;
+        private readonly IHubContext<GeneralHub> _generalHub;
+        public HomeController(ILogger<HomeController> logger, IConfiguration config, INotyfService notyf, UserManager<AppUser> userManager, SignInManager<AppUser> signInManager, RoleManager<AppRole> roleManager, SurveyRepository surveyRepository, CategoryRepository categoryRepository, QuestionRepository questionRepository, OptionRepository optionRepository, AnswerRepository answerRepository, IMapper mapper, IHubContext<GeneralHub> generalHub)
         {
+            _surveyRepository = surveyRepository;
+            _categoryRepository = categoryRepository;
+            _questionRepository = questionRepository;
+            _optionRepository = optionRepository;
+            _answerRepository = answerRepository;
+            _mapper = mapper;
             _logger = logger;
             _config = config;
-            _userRepository = userRepository;
             _notyf = notyf;
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _roleManager = roleManager;
+            _generalHub = generalHub;
         }
 
-        public IActionResult Index()
+        public async Task<IActionResult> Index(int categoryId)
         {
-            return View();
+            // Yalnız aktif kategorilerdeki aktif anketler listelenir
+            var categories = await _categoryRepository.Where(s => s.IsActive).ToListAsync();
+            var categoryIds = categories.Select(s => s.Id).ToList();
+            ViewBag.Categories = _mapper.Map<List<CategoryModel>>(categories);
+            ViewBag.CategoryId = categoryId;
+
+            var surveys = await _surveyRepository.Where(s => s.IsActive && categoryIds.Contains(s.CategoryId)).ToListAsync();
+            if (categoryId > 0)
+            {
+                surveys = surveys.Where(s => s.CategoryId == categoryId).ToList();
+            }
+            var surveyModels = _mapper.Map<List<SurveyModel>>(surveys.OrderByDescending(s => s.Created).ToList());
+
+            foreach (var survey in surveyModels)
+            {
+                var category = categories.FirstOrDefault(s => s.Id == survey.CategoryId);
+                survey.CategoryName = category != null ? category.Name : "-";
+                survey.QuestionCount = await _questionRepository.Where(s => s.SurveyId == survey.Id && s.IsActive).CountAsync();
+            }
+            return View(surveyModels);
+        }
+
+        [Authorize]
+        public async Task<IActionResult> Survey(int id)
+        {
+            var survey = await _surveyRepository.GetByIdAsync(id);
+            if (survey == null || !survey.IsActive)
+            {
+                _notyf.Error("Anket Bulunamadı!");
+                return RedirectToAction("Index");
+            }
+            var category = await _categoryRepository.GetByIdAsync(survey.CategoryId);
+            if (category == null || !category.IsActive)
+            {
+                _notyf.Error("Anket Bulunamadı!");
+                return RedirectToAction("Index");
+            }
+
+            var model = await GetFillModelAsync(survey.Id);
+            return View(model);
+        }
+
+        [Authorize]
+        [HttpPost]
+        public async Task<IActionResult> Survey(int id, IFormCollection form)
+        {
+            var survey = await _surveyRepository.GetByIdAsync(id);
+            if (survey == null || !survey.IsActive)
+            {
+                _notyf.Error("Anket Bulunamadı!");
+                return RedirectToAction("Index");
+            }
+            var category = await _categoryRepository.GetByIdAsync(survey.CategoryId);
+            if (category == null || !category.IsActive)
+            {
+                _notyf.Error("Anket Bulunamadı!");
+                return RedirectToAction("Index");
+            }
+
+            var model = await GetFillModelAsync(survey.Id);
+            if (model.IsAnswered)
+            {
+                _notyf.Error("Bu ankete daha önce katıldınız!");
+                return View(model);
+            }
+
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var answers = new List<Answer>();
+
+            foreach (var question in model.Questions)
+            {
+                if (question.QuestionType == "Text")
+                {
+                    var text = form["t_" + question.Id].ToString().Trim();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        answers.Add(NewAnswer(userId, question.Id, null, text));
+                    }
+                }
+                else
+                {
+                    // Seçeneğin gerçekten bu soruya ait olduğu kontrol edilir
+                    var optionIds = question.Options.Select(s => s.Id).ToList();
+                    var values = form["q_" + question.Id];
+                    var added = new List<int>();
+                    foreach (var value in values)
+                    {
+                        if (!int.TryParse(value, out int optionId) || !optionIds.Contains(optionId))
+                        {
+                            ViewBag.Error = "Geçersiz seçenek gönderildi!";
+                            _notyf.Error("Geçersiz seçenek gönderildi!");
+                            return View(model);
+                        }
+                        if (!added.Contains(optionId))
+                        {
+                            added.Add(optionId);
+                        }
+                    }
+
+                    if (question.QuestionType == "Radio" && optionIds.Count > 0 && added.Count != 1)
+                    {
+                        ViewBag.Error = "\"" + question.Text + "\" sorusu için bir seçenek işaretleyiniz!";
+                        _notyf.Error("Lütfen tüm tek seçimli soruları cevaplayınız!");
+                        return View(model);
+                    }
+
+                    foreach (var optionId in added)
+                    {
+                        answers.Add(NewAnswer(userId, question.Id, optionId, null));
+                    }
+                }
+            }
+
+            if (answers.Count == 0)
+            {
+                ViewBag.Error = "Lütfen soruları cevaplayınız!";
+                _notyf.Error("Lütfen soruları cevaplayınız!");
+                return View(model);
+            }
+
+            foreach (var answer in answers)
+            {
+                await _answerRepository.AddAsync(answer);
+            }
+
+            // Cevaplanan anket sayısı: en az bir sorusuna cevap verilmiş anket
+            var allAnswers = await _answerRepository.GetAllAsync();
+            var answeredQuestionIds = allAnswers.Select(s => s.QuestionId).Distinct().ToList();
+            int answeredCount = await _questionRepository.Where(s => answeredQuestionIds.Contains(s.Id)).Select(s => s.SurveyId).Distinct().CountAsync();
+            await _generalHub.Clients.All.SendAsync("onAnswerAdd", answeredCount, survey.Title);
+            _notyf.Success("Anket cevaplarınız kaydedildi.");
+            return RedirectToAction("MySurveys");
+        }
+
+        [Authorize]
+        public async Task<IActionResult> MySurveys()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var answers = await _answerRepository.Where(s => s.UserId == userId).ToListAsync();
+            var questionIds = answers.Select(s => s.QuestionId).Distinct().ToList();
+            var questions = await _questionRepository.Where(s => questionIds.Contains(s.Id)).ToListAsync();
+            var surveyIds = questions.Select(s => s.SurveyId).Distinct().ToList();
+
+            var model = new List<MySurveyModel>();
+            foreach (var surveyId in surveyIds)
+            {
+                var survey = await _surveyRepository.GetByIdAsync(surveyId);
+                if (survey == null)
+                {
+                    continue;
+                }
+                var category = await _categoryRepository.GetByIdAsync(survey.CategoryId);
+                var surveyQuestionIds = questions.Where(s => s.SurveyId == surveyId).Select(s => s.Id).ToList();
+
+                var mySurvey = new MySurveyModel();
+                mySurvey.SurveyId = survey.Id;
+                mySurvey.Title = survey.Title;
+                mySurvey.CategoryName = category != null ? category.Name : "-";
+                mySurvey.Date = answers.Where(s => surveyQuestionIds.Contains(s.QuestionId)).Min(s => s.Created);
+                model.Add(mySurvey);
+            }
+            model = model.OrderByDescending(s => s.Date).ToList();
+            return View(model);
         }
 
 
@@ -36,8 +224,9 @@ namespace AnketPortali.Controllers
             return View();
         }
 
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl)
         {
+            ViewBag.ReturnUrl = returnUrl;
             return View();
         }
 
@@ -46,45 +235,39 @@ namespace AnketPortali.Controllers
             return View();
         }
         [HttpPost]
-        public async Task<IActionResult> Login(LoginModel model)
+        public async Task<IActionResult> Login(LoginModel model, string? returnUrl)
         {
+            ViewBag.ReturnUrl = returnUrl;
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
-            var hashedpass = MD5Hash(model.Password);
-            var user = _userRepository.Where(s => s.UserName == model.UserName && s.Password == hashedpass).SingleOrDefault();
-
+            var user = await _userManager.FindByNameAsync(model.UserName);
             if (user == null)
-
             {
-                _notyf.Error("Kullanıcı Adı veya Parola Geçersizdir!");
+                _notyf.Error("Girilen Kullanıcı Adı Kayıtlı Değildir!");
                 return View(model);
             }
+            var signInResult = await _signInManager.PasswordSignInAsync(user, model.Password, model.KeepMe, true);
 
-            List<Claim> claims = new List<Claim>() {
-
-                new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Role,user.Role),
-                new Claim("UserName",user.UserName),
-                new Claim("Email",user.Email),
-
-                };
-
-            ClaimsIdentity idetity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-
-            ClaimsPrincipal principal = new ClaimsPrincipal(idetity);
-
-            AuthenticationProperties properties = new AuthenticationProperties()
+            if (signInResult.Succeeded)
             {
-                AllowRefresh = true,
-                IsPersistent = model.KeepMe
-            };
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, properties);
+                // Giriş sayfasına bir anketten yönlendirildiyse o sayfaya dönülür
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                {
+                    return Redirect(returnUrl);
+                }
+                return RedirectToAction("Index", "Admin");
+            }
+            if (signInResult.IsLockedOut)
+            {
+                _notyf.Error("Kullanıcı Girişi " + user.LockoutEnd + " kadar kısıtlanmıştır!");
 
-            return RedirectToAction("Index", "Admin");
+                return View(model);
+            }
+            _notyf.Error("Geçersiz Kullanıcı Adı veya Parola Başarısız Giriş Sayısı :" + await _userManager.GetAccessFailedCountAsync(user) + "/3");
+            return View(model);
         }
 
         [HttpPost]
@@ -99,38 +282,42 @@ namespace AnketPortali.Controllers
                 _notyf.Error("Parolalar Uyuşmuyor!");
                 return View(model);
             }
-            if (_userRepository.Where(s => s.UserName == model.UserName).Count() > 0)
+
+            var identityResult = await _userManager.CreateAsync(new() { UserName = model.UserName, Email = model.Email, FullName = model.FullName }, model.Password);
+
+            if (!identityResult.Succeeded)
             {
-                _notyf.Error("Girilen Kullanıcı Adı Kayıtlıdır!");
+                foreach (var item in identityResult.Errors)
+                {
+                    ModelState.AddModelError("", item.Description);
+
+
+                    _notyf.Error(item.Description);
+                }
+
                 return View(model);
             }
-            if (_userRepository.Where(s => s.Email == model.Email).Count() > 0)
+
+            // default olarak Uye rolü ekleme
+            var user = await _userManager.FindByNameAsync(model.UserName);
+            var roleExist = await _roleManager.RoleExistsAsync("Uye");
+            if (!roleExist)
             {
-                _notyf.Error("Girilen E-Posta Adresi Kayıtlıdır!");
-                return View(model);
+                var role = new AppRole { Name = "Uye" };
+                await _roleManager.CreateAsync(role);
             }
 
+            await _userManager.AddToRoleAsync(user, "Uye");
 
-            var hashedpass = MD5Hash(model.Password);
-            var user = new User();
-            user.FullName = model.FullName;
-            user.UserName = model.UserName;
-            user.Password = hashedpass;
-            user.Email = model.Email;
-            user.Role = "Uye";
-            user.IsActive = true;
-            user.Created = DateTime.Now;
-            user.Updated = DateTime.Now;
-            await _userRepository.AddAsync(user);
-
+            int userCount = (await _userManager.GetUsersInRoleAsync("Uye")).Count;
+            await _generalHub.Clients.All.SendAsync("onUserAdd", userCount);
 
             _notyf.Success("Üye Kaydı Yapılmıştır. Oturum Açınız");
-
             return RedirectToAction("Login");
         }
-        public async Task<IActionResult> Logout()
+        public async Task<IActionResult> LogoutAsync()
         {
-            await HttpContext.SignOutAsync();
+            await _signInManager.SignOutAsync();
             return RedirectToAction("Login");
         }
         public IActionResult AccessDenied()
@@ -149,6 +336,42 @@ namespace AnketPortali.Controllers
 
 
 
+
+        private async Task<FillModel> GetFillModelAsync(int surveyId)
+        {
+            var survey = await _surveyRepository.GetByIdAsync(surveyId);
+            var model = new FillModel();
+            model.SurveyId = survey.Id;
+            model.Title = survey.Title;
+            model.Description = survey.Description;
+
+            var questions = await _questionRepository.Where(s => s.SurveyId == survey.Id && s.IsActive).ToListAsync();
+            model.Questions = _mapper.Map<List<QuestionModel>>(questions);
+            foreach (var question in model.Questions)
+            {
+                var options = await _optionRepository.Where(s => s.QuestionId == question.Id && s.IsActive).ToListAsync();
+                question.Options = _mapper.Map<List<OptionModel>>(options);
+            }
+
+            // Kullanıcı bu anketin herhangi bir sorusunu cevapladıysa ankete katılmış sayılır
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var questionIds = await _questionRepository.Where(s => s.SurveyId == survey.Id).Select(s => s.Id).ToListAsync();
+            model.IsAnswered = await _answerRepository.Where(s => s.UserId == userId && questionIds.Contains(s.QuestionId)).AnyAsync();
+            return model;
+        }
+
+        private Answer NewAnswer(string userId, int questionId, int? optionId, string? text)
+        {
+            var answer = new Answer();
+            answer.UserId = userId;
+            answer.QuestionId = questionId;
+            answer.OptionId = optionId;
+            answer.Text = text;
+            answer.IsActive = true;
+            answer.Created = DateTime.Now;
+            answer.Updated = DateTime.Now;
+            return answer;
+        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()

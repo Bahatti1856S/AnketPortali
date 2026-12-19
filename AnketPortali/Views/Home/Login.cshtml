@@ -34,6 +34,7 @@
                 </div>
 
                 <form class="auth-form" asp-action="Login" method="post">
+                    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
                     <div class="mb-3">
                         <label class="form-label" asp-for="UserName"></label>
                         <input class="form-control" asp-for="UserName" placeholder="Kullanıcı Adı">
@@ -55,6 +56,7 @@
                 </form>
 
                 <p class="auth-footnote">Hesabınız yok mu? <a asp-action="Register">Yeni Kayıt</a></p>
+                <p class="auth-footnote"><a asp-controller="Home" asp-action="Index">Anketlere göz at</a></p>
             </div>
         </main>
 
